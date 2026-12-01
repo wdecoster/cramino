@@ -25,7 +25,7 @@ impl BamFile {
             .expect("Failed to extract metadata from file")
             .created()
         {
-            match jiff::Zoned::try_from(time) {
+            match jiff::ZonedDateTime::try_from(time) {
                 Ok(datetime) => datetime.strftime("%d/%m/%Y %T").to_string(),
                 Err(_) => "NA".to_string(),
             }
