@@ -65,3 +65,39 @@ fn no_reads_passing_filters_have_zero_coverage() {
     ]);
     assert_eq!(bam["read_stats"]["mean_coverage"], 0.0);
 }
+
+/// Each tag is reported once, in the requested order, as a percentage of the reads.
+/// The phaseset (PS) tag is on the same reads as counted for the fraction phased
+#[test]
+fn has_tags_counts_reads_with_each_tag() {
+    let bam = run_cramino_json(&[
+        "--format",
+        "json",
+        "--phased",
+        "--has-tags",
+        "PS,MM,PS",
+        &test_data("small-test-phased.bam"),
+    ]);
+    let tags = bam["tag_stats"].as_array().unwrap();
+    let names: Vec<&str> = tags.iter().map(|t| t["tag"].as_str().unwrap()).collect();
+    assert_eq!(names, ["PS", "MM"]);
+    let num_reads = bam["alignment_stats"]["num_reads"].as_f64().unwrap();
+    let phased = tags[0]["num_reads"].as_f64().unwrap();
+    assert_eq!(phased, 4723.0);
+    assert!((tags[0]["percent_reads"].as_f64().unwrap() - 100.0 * phased / num_reads).abs() < 1e-9);
+    let fraction_phased = bam["phase_stats"]["fraction_phased"].as_f64().unwrap();
+    assert!((fraction_phased - phased / num_reads).abs() < 1e-6);
+    assert_eq!(tags[1]["num_reads"], 0);
+    assert_eq!(tags[1]["percent_reads"], 0.0);
+}
+
+#[test]
+fn has_tags_rejects_invalid_tags() {
+    for tag in ["M", "MMM", "1A", "M_"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_cramino"))
+            .args(["--has-tags", tag, &test_data("small-test-phased.bam")])
+            .output()
+            .expect("Failed to run cramino");
+        assert!(!output.status.success(), "{tag} was accepted");
+    }
+}

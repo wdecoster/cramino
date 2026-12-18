@@ -117,6 +117,14 @@ pub fn process_metrics(
 
     let genome_size = utils::get_genome_size(&header)?;
 
+    if !args.has_tags.is_empty() {
+        metrics_obj.tag_stats = Some(tag_stats(
+            &args.has_tags,
+            &metrics_data.tag_counts,
+            metrics_data.num_reads,
+        ));
+    }
+
     // Check if no reads passed the filters
     if lengths.is_empty() {
         eprintln!("Warning: No reads pass your filtering criteria");
@@ -343,6 +351,23 @@ pub fn process_metrics(
     }
 
     Ok(())
+}
+
+/// Number and percentage of reads with each tag, in the order they were requested.
+/// The percentage is 0 if there are no reads, e.g. if only supplementary alignments pass --min-read-len
+fn tag_stats(tags: &[String], counts: &[usize], num_reads: usize) -> Vec<metrics::TagData> {
+    tags.iter()
+        .zip(counts)
+        .map(|(tag, &count)| metrics::TagData {
+            tag: tag.clone(),
+            num_reads: count,
+            percent_reads: if num_reads == 0 {
+                0.0
+            } else {
+                count as f64 / num_reads as f64 * 100.0
+            },
+        })
+        .collect()
 }
 
 /// Number of reads (primary alignments) per chromosome, for all chromosomes in the order of
