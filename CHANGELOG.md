@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+* **`--has-tags`** reports the number and percentage of reads (primary alignments, and unmapped reads with `--ubam`) with each of the given, comma separated tags, e.g. `--has-tags MM,ML` to check that a file has modified base calls. In the text output, these are `Reads with MM tag` and `% reads with MM tag`, in tsv `reads_with_MM_tag` and `percent_reads_with_MM_tag` (before the karyotype columns), and in json `tag_stats`. ([#158](https://github.com/wdecoster/cramino/issues/158))
+
 ## 2.0.0
 
 ### Breaking changes to the output

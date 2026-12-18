@@ -83,6 +83,15 @@ pub fn print_text_output(metrics: &metrics::Metrics) {
         println!();
     }
 
+    // Print tag stats if available
+    if let Some(tag_stats) = &metrics.tag_stats {
+        for tag in tag_stats {
+            println!("Reads with {} tag\t{}", tag.tag, tag.num_reads);
+            println!("% reads with {} tag\t{:.2}", tag.tag, tag.percent_reads);
+        }
+        println!();
+    }
+
     // Print karyotype stats if available
     if let Some(karyotype_stats) = &metrics.karyotype_stats {
         if !karyotype_stats.is_empty() {

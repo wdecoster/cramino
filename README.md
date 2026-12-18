@@ -34,6 +34,7 @@ Options:
       --format <FORMAT>              Output format (text, json, or tsv) [default: text]
       --scaled                       Scale histogram bins by total basepairs in each bin (not just read count)
       --hist-count[=<FILE>]          Output read length histogram bin counts in TSV format (optionally specify output file as --hist-count=FILE), cannot be combined with --hist
+      --has-tags <TAGS>              Report the number and percentage of reads with these tags, comma separated (e.g. MM,ML)
   -h, --help                         Print help
   -V, --version                      Print version
 ```
@@ -96,6 +97,7 @@ samtools view -u -F 0x400 input.bam | cramino
 * calculating a normalised number of reads per chromosome, e.g. to determine the sex or aneuploidies (`--karyotype`)
 * information about the phase blocks. (`--phased`)
 * the median and mean number of exons per read, and the fraction of unspliced reads. (`--spliced`)
+* the number and percentage of reads that have each of the given tags (`--has-tags MM,ML`). This only checks whether the tag is present, not whether it is valid, and counts the reads (primary alignments, and unmapped reads with `--ubam`) that pass `--min-read-len`. For example, after modified basecalling, essentially every read has an MM tag, also reads without modified bases, so a percentage between 0 and 100 can point to a file merged from inputs with and without modified basecalling. Note that some older files have the `Mm` and `Ml` tags instead. To validate the tags themselves, use `modkit check-tags`.
 * histograms of read lengths and read identities, as below. (`--hist`, or `--hist=FILE` to write them to a file). With `--phased`, also a histogram of phase block lengths, and with `--spliced` of the number of exons. With `--scaled`, read length and Phred accuracy histograms are basepair-weighted. Please let me know if the histograms look inappropriately scaled for your data.
 * read length histogram bin counts in TSV format (`--hist-count`, or `--hist-count=FILE`), which cannot be combined with `--hist`. With `--scaled`, the TSV values are basepair totals instead of read counts.
 

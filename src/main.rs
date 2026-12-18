@@ -69,6 +69,10 @@ pub struct Cli {
     /// Output read length histogram bin counts in TSV format (optionally specify output file as --hist-count=FILE), cannot be combined with --hist
     #[clap(long, value_parser, value_name = "FILE", num_args = 0..=1, require_equals = true, conflicts_with = "hist")]
     pub hist_count: Option<Option<String>>,
+
+    /// Report the number and percentage of reads with these tags, comma separated (e.g. MM,ML)
+    #[clap(long, value_parser = parse_tag, value_delimiter = ',', value_name = "TAGS")]
+    has_tags: Vec<String>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -99,6 +103,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // SAFETY: nothing has spawned threads yet, so the environment can be modified
         unsafe { extract_from_bam::setup_ssl_certificates() };
     }
+    // a tag listed twice is reported once
+    let mut seen = std::collections::HashSet::new();
+    args.has_tags.retain(|tag| seen.insert(tag.clone()));
     if args.ubam {
         args.karyotype = false;
         args.phased = false;
@@ -117,6 +124,18 @@ fn parse_threads(value: &str) -> Result<usize, String> {
         Ok(0) => Err("the number of threads has to be at least 1".to_string()),
         Ok(threads) => Ok(threads),
         Err(_) => Err(format!("'{value}' is not a positive number")),
+    }
+}
+
+/// A tag has to be a letter followed by a letter or digit, as in the SAM specification
+fn parse_tag(value: &str) -> Result<String, String> {
+    match value.as_bytes() {
+        [first, second] if first.is_ascii_alphabetic() && second.is_ascii_alphanumeric() => {
+            Ok(value.to_string())
+        }
+        _ => Err(format!(
+            "'{value}' is not a valid tag: a tag is a letter followed by a letter or digit, e.g. MM"
+        )),
     }
 }
 
@@ -141,6 +160,16 @@ fn init() {
 }
 
 #[test]
+fn test_parse_tag() {
+    for tag in ["MM", "Ml", "a1"] {
+        assert_eq!(parse_tag(tag).unwrap(), tag);
+    }
+    for tag in ["", "M", "MMM", "1A", "M_", "é"] {
+        assert!(parse_tag(tag).is_err(), "{tag} was accepted");
+    }
+}
+
+#[test]
 fn verify_app() {
     use clap::CommandFactory;
     Cli::command().debug_assert()
@@ -162,6 +191,7 @@ fn extract() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -185,6 +215,7 @@ fn extract_cram() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -206,6 +237,7 @@ fn extract_ubam() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -229,6 +261,7 @@ fn extract_url() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -250,6 +283,7 @@ fn extract_json() {
         format: OutputFormat::Json,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -271,6 +305,7 @@ fn extract_tsv() {
         format: OutputFormat::Tsv,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -293,6 +328,7 @@ fn extract_with_high_min_length() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
 
     // The test should still run without panicking
@@ -317,6 +353,7 @@ fn extract_json_with_high_min_length() {
         format: OutputFormat::Json,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
 
     let (metrics, header) = extract_from_bam::extract(&args);
@@ -340,6 +377,7 @@ fn extract_tsv_with_high_min_length() {
         format: OutputFormat::Tsv,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
 
     let (metrics, header) = extract_from_bam::extract(&args);
@@ -363,6 +401,7 @@ fn extract_hist_scaled() {
         format: OutputFormat::Text,
         scaled: true, // Set scaled to true for this test
         hist_count: None,
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -384,6 +423,7 @@ fn extract_hist_count() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: Some(None),
+        has_tags: vec![],
     };
     let (metrics, header) = extract_from_bam::extract(&args);
     assert!(metrics_processor::process_metrics(metrics, &args, header).is_ok())
@@ -406,6 +446,7 @@ fn extract_hist_count_with_high_min_length() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: Some(None),
+        has_tags: vec!["PS".to_string()],
     };
 
     let (metrics, header) = extract_from_bam::extract(&args);
@@ -435,6 +476,7 @@ fn n50_of_reads_and_of_alignments() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (bam, _) = extract_from_bam::extract(&bam_args);
     // 6176 primary alignments, the 1240 supplementary and 689 secondary alignments are not reads
@@ -490,6 +532,7 @@ fn min_read_len_filters_on_reported_length() {
         format: OutputFormat::Text,
         scaled: false,
         hist_count: None,
+        has_tags: vec![],
     };
     let (data, _) = extract_from_bam::extract(&args);
     let lengths = data.lengths.unwrap();

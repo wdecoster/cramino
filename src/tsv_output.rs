@@ -92,6 +92,24 @@ pub fn print_tsv_output(metrics: &metrics::Metrics) {
         values.push(format!("{:.2}", splice_stats.fraction_unspliced));
     }
 
+    // Tag stats (if available), with columns per tag
+    let tag_headers: Vec<String> = metrics
+        .tag_stats
+        .iter()
+        .flatten()
+        .flat_map(|t| {
+            [
+                format!("reads_with_{}_tag", t.tag),
+                format!("percent_reads_with_{}_tag", t.tag),
+            ]
+        })
+        .collect();
+    headers.extend(tag_headers.iter().map(String::as_str));
+    for tag in metrics.tag_stats.iter().flatten() {
+        values.push(tag.num_reads.to_string());
+        values.push(format!("{:.2}", tag.percent_reads));
+    }
+
     // Karyotype (if available), with a column per chromosome
     let karyotype_headers: Vec<String> = metrics
         .karyotype_stats

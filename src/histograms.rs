@@ -493,6 +493,7 @@ mod tests {
             ends: None,
             phasesets: None,
             num_phased_reads: 0,
+            tag_counts: vec![],
             exons: None,
             is_ubam: false,
         };

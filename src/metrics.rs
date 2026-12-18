@@ -17,6 +17,10 @@ pub struct Metrics {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phase_stats: Option<PhaseStats>,
 
+    /// Reads with each of the tags of --has-tags
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_stats: Option<Vec<TagData>>,
+
     #[serde(skip_serializing_if = "Option::is_none")]
     pub karyotype_stats: Option<Vec<ChromosomeData>>,
 
@@ -83,6 +87,15 @@ pub struct PhaseStats {
     pub n50_phaseblock_length: i64,
 }
 
+#[derive(Serialize, Deserialize, Debug)]
+pub struct TagData {
+    pub tag: String,
+    /// Number of reads (primary alignments, and unmapped reads with --ubam) with the tag
+    pub num_reads: usize,
+    /// Percentage of the reads with the tag
+    pub percent_reads: f64,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ChromosomeData {
     pub chromosome: String,
@@ -136,6 +149,7 @@ impl Metrics {
             identity_stats: None,
             estimated_identity_stats: None,
             phase_stats: None,
+            tag_stats: None,
             karyotype_stats: None,
             splice_stats: None,
             histograms: None,

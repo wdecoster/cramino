@@ -28,6 +28,9 @@ pub struct Data {
     pub phasesets: Option<Vec<Option<u32>>>,
     /// Number of reads (primary alignments) with a phaseset
     pub num_phased_reads: usize,
+    /// Number of reads (primary alignments, and unmapped reads with --ubam) with each tag of
+    /// --has-tags, in the same order
+    pub tag_counts: Vec<usize>,
     pub exons: Option<Vec<usize>>,
     pub is_ubam: bool,
 }
@@ -95,6 +98,13 @@ pub fn extract(args: &crate::Cli) -> (Data, rust_htslib::bam::Header) {
     let mut ends = vec![];
     let mut phasesets = vec![];
     let mut num_phased_reads = 0;
+    // the tags are validated as two ASCII characters when parsing the arguments
+    let tags: Vec<[u8; 2]> = args
+        .has_tags
+        .iter()
+        .map(|tag| tag.as_bytes().try_into().expect("A tag has two characters"))
+        .collect();
+    let mut tag_counts = vec![0; tags.len()];
     let mut exons = vec![];
     use crate::utils::exit_with_error;
     let mut bam = if args.input == "-" {
@@ -166,6 +176,11 @@ pub fn extract(args: &crate::Cli) -> (Data, rust_htslib::bam::Header) {
             read_lengths.push(cigar_query_length(&read, READ_OPS));
             if args.karyotype {
                 karyotype_tids.push(read.tid());
+            }
+            for (tag, count) in tags.iter().zip(tag_counts.iter_mut()) {
+                if has_tag(&read, tag) {
+                    *count += 1;
+                }
             }
         }
         if args.phased {
@@ -239,6 +254,7 @@ pub fn extract(args: &crate::Cli) -> (Data, rust_htslib::bam::Header) {
             ends: if args.phased { Some(ends) } else { None },
             phasesets: if args.phased { Some(phasesets) } else { None },
             num_phased_reads,
+            tag_counts,
             exons: if args.spliced { Some(exons) } else { None },
             is_ubam: args.ubam,
         },
@@ -365,6 +381,15 @@ fn get_phaseset(record: &bam::Record) -> Option<u32> {
             String::from_utf8_lossy(record.qname())
         ))
     }))
+}
+
+/// Whether the record has the tag, regardless of its type or value.
+/// Unlike record.aux(), this doesn't decode the value, which for an MM tag is a long string
+fn has_tag(record: &bam::Record, tag: &[u8; 2]) -> bool {
+    // SAFETY: the record is valid for the duration of the call, and bam_aux_get reads
+    // exactly two bytes of the tag, which doesn't have to be null terminated
+    !unsafe { htslib::bam_aux_get(record.inner(), tag.as_ptr() as *const std::os::raw::c_char) }
+        .is_null()
 }
 
 fn get_exon_number(record: &bam::Record) -> usize {
@@ -529,6 +554,17 @@ mod tests {
         let mut record = record_with_cigar(&[b'A'; 10], "");
         record.push_aux(b"NM", Aux::U8(0)).unwrap();
         assert_eq!(gap_compressed_identity(&record), None);
+    }
+
+    #[test]
+    fn test_has_tag_regardless_of_value() {
+        let mut record = record_with_cigar(&[b'A'; 10], "10M");
+        // tags of any type are found, without decoding them
+        record.push_aux(b"MM", Aux::String("C+m?,1;")).unwrap();
+        record.push_aux(b"XY", Aux::HexByteArray("FF")).unwrap();
+        assert!(has_tag(&record, b"MM"));
+        assert!(has_tag(&record, b"XY"));
+        assert!(!has_tag(&record, b"ML"));
     }
 
     #[test]
