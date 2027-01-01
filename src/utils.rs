@@ -5,7 +5,7 @@ pub fn get_genome_size(
 ) -> Result<u64, rust_htslib::errors::Error> {
     let mut genome_size = 0;
     // sum of the lengths of the reference sequences (SQ lines) in the header
-    for (key, records) in header.to_hashmap() {
+    for (key, records) in header.to_hashmap()? {
         for record in records {
             if key == "SQ" {
                 genome_size += record["LN"]
